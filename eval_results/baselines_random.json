@@ -1,0 +1,17 @@
+{
+  "run_name": "baselines_random",
+  "category": "baseline",
+  "eval_seed": 12345,
+  "n_episodes": 1000,
+  "ep_len_mean": 12.6,
+  "ep_len_median": 11,
+  "ep_len_max": 37,
+  "ep_len_min": null,
+  "ep_len_std": null,
+  "score_mean": 56.8,
+  "clears_per_ep_mean": null,
+  "clears_per_move": null,
+  "metadata": {
+    "policy": "uniform_from_action_mask"
+  }
+}
