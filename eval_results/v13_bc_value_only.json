@@ -1,0 +1,19 @@
+{
+  "run_name": "v13_bc_value_only",
+  "category": "bc",
+  "eval_seed": 12345,
+  "n_episodes": 1000,
+  "ep_len_mean": 25.2,
+  "ep_len_median": 23,
+  "ep_len_max": 85,
+  "ep_len_min": 8,
+  "ep_len_std": null,
+  "score_mean": 166.2,
+  "clears_per_ep_mean": 6.79,
+  "clears_per_move": 0.2693,
+  "metadata": {
+    "teacher": "greedy_b",
+    "dataset_size": 30000,
+    "loss": "ce_plus_value_mse_beta_0.05"
+  }
+}
