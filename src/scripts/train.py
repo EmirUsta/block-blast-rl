@@ -17,7 +17,7 @@ from sb3_contrib.common.maskable.callbacks import MaskableEvalCallback
 from stable_baselines3.common.callbacks import CheckpointCallback
 from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv
 
-from src.ai.callbacks import RewardComponentLogger
+from src.ai.callbacks import GammaAnnealCallback, RewardComponentLogger
 from src.ai.policy import BlockBlastFeatureExtractor
 from src.env.batch_env import BlockBlastBatchEnv
 from src.env.env import BlockBlastEnv
@@ -82,8 +82,17 @@ def main() -> int:
             features_dim=int(pkw.get("features_dim", 256)),
             cnn_channels=tuple(pkw.get("cnn_channels", [32, 64])),
             history_embed_dim=int(pkw.get("history_embed_dim", 16)),
+            fuse_clear_pressure=bool(pkw.get("fuse_clear_pressure", False)),
         ),
     )
+    # net_arch: opt-in. Yoksa SB3 default (pi=[64,64], vf=[64,64]) kalır
+    # → v6b/eski runlar etkilenmez. Config'te {pi: [...], vf: [...]} dict'i.
+    if "net_arch" in pkw:
+        na = pkw["net_arch"]
+        policy_kwargs["net_arch"] = dict(
+            pi=list(na["pi"]),
+            vf=list(na["vf"]),
+        )
 
     tb_log = cfg.get("tensorboard_log", "logs/tensorboard")
     Path(tb_log).mkdir(parents=True, exist_ok=True)
@@ -96,6 +105,26 @@ def main() -> int:
             tensorboard_log=tb_log,
             device=cfg.get("device", "auto"),
         )
+        # Fine-tune hyperparam override (BC → PPO için kritik):
+        # cfg'teki lr / target_kl / clip_range / ent_coef değerleri zip'teki
+        # default'ları geçersiz kılar. v12 BC fine-tune burada lr ve target_kl'yi
+        # düşük ayarlar — BC weights'ten uzaklaşmayı yavaşlatır.
+        model.learning_rate = float(cfg["learning_rate"])
+        model.target_kl = float(cfg["target_kl"])
+        model.clip_range = lambda _: float(cfg["clip_range"])
+        model.ent_coef = float(cfg["ent_coef"])
+        model.vf_coef = float(cfg["vf_coef"])
+        model.gamma = float(cfg["gamma"])
+        model.gae_lambda = float(cfg["gae_lambda"])
+        model.n_epochs = int(cfg["n_epochs"])
+        # SB3 lr schedule: predictable callable
+        model.lr_schedule = lambda _: float(cfg["learning_rate"])
+        # Buffer gamma sync (v8 dersi)
+        if hasattr(model, "rollout_buffer") and model.rollout_buffer is not None:
+            model.rollout_buffer.gamma = float(cfg["gamma"])
+            model.rollout_buffer.gae_lambda = float(cfg["gae_lambda"])
+        print(f"  Override: lr={cfg['learning_rate']} target_kl={cfg['target_kl']} "
+              f"clip={cfg['clip_range']} ent={cfg['ent_coef']}")
     else:
         model = MaskablePPO(
             cfg["policy"],
@@ -144,6 +173,17 @@ def main() -> int:
         # Numpy backend kullanıldığında info[0]'da bu alan olmaz → no-op.
         RewardComponentLogger(),
     ]
+
+    # Opt-in γ linear annealing (v8). Default: kapalı; sadece config'te
+    # gamma_anneal.enabled=true ise aktif. v6b/v7 runları etkilenmez.
+    ga = cfg.get("gamma_anneal") or {}
+    if ga.get("enabled", False):
+        callbacks.append(GammaAnnealCallback(
+            gamma_start=float(ga["start"]),
+            gamma_end=float(ga["end"]),
+            anneal_steps=int(ga["steps"]),
+        ))
+        print(f"γ anneal: {ga['start']} → {ga['end']} over {int(ga['steps']):,} steps")
 
     print(f"Run: {run_name}")
     print(f"Total timesteps: {int(cfg['total_timesteps']):,}")
