@@ -1,0 +1,61 @@
+# v9_capacity — representation capacity ablation.
+#
+# Tek değişken: feature extractor + downstream MLP genişler.
+#   - features_dim 256 → 384  (head: 240→384→384, +%89 head param)
+#   - net_arch pi/vf [64, 64] → [128, 128]  (×2 hidden width)
+# Diğer her şey v6b_jax_512x64 ile birebir aynı (reward, env, optimizer,
+# horizon, batch).
+#
+# Hipotez: v7 (line_clear) ve v8 (γ) regresyonları reward signal/horizon
+# bottleneck olmadığını gösterdi. Sıradaki şüpheli: representation
+# capacity. 10M sample @ 5×N params üzerinde overfit riski düşük; GPU
+# headroom (%30 util / ~8 GB free) capacity büyütmeye uygun.
+#
+# Karar matrisi (10M sonrası 1000-ep eval, seed=12345):
+#   ep_len mean ≥ +%5 (≥23.7) → yeni şampiyon
+#   +%2..+%5                 → marjinal-promising, 3-seed varyans
+#   −%2..+%2                 → MARJINAL, v6b kalır (overhead taşımaz)
+#   −%2..−%5 stable          → capacity bottleneck DEĞİL → observation enrichment
+#   <−%5                     → optimization issue (lr/clip etkileşimi),
+#                              tek-run lr halve re-test diagnostic
+#
+# Eğitim komutu:
+#   python -m src.scripts.train --config configs/ppo_v9_capacity.yaml --use-jax \
+#          --run-name v9_capacity --total-timesteps 10000000
+
+algo: MaskablePPO
+policy: MultiInputPolicy
+
+policy_kwargs:
+  features_dim: 384            # was 256 (v6b)
+  cnn_channels: [32, 64]
+  history_embed_dim: 16
+  net_arch:
+    pi: [128, 128]             # was SB3 default [64, 64]
+    vf: [128, 128]
+
+learning_rate: 3.0e-4
+n_steps: 64
+batch_size: 1024
+n_epochs: 10
+gamma: 0.99                    # γ sabit; v8 callback aktif değil
+gae_lambda: 0.95
+clip_range: 0.2
+ent_coef: 0.01
+vf_coef: 0.5
+max_grad_norm: 0.5
+target_kl: 0.03
+
+n_envs: 512
+total_timesteps: 10_000_000
+
+eval_freq: 25_000
+n_eval_episodes: 20
+checkpoint_freq: 100_000
+
+env_config: configs/env.yaml
+tensorboard_log: logs/tensorboard
+verbose: 1
+
+seed: 71                       # v6b 51, v7 53, v8 67, v9 71
+device: auto
