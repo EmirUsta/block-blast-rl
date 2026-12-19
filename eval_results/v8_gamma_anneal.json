@@ -1,0 +1,17 @@
+{
+  "run_name": "v8_gamma_anneal",
+  "category": "rl",
+  "eval_seed": 12345,
+  "n_episodes": 1000,
+  "ep_len_mean": 22.6,
+  "ep_len_median": 22,
+  "ep_len_max": 61,
+  "ep_len_min": 8,
+  "ep_len_std": null,
+  "score_mean": 141.2,
+  "clears_per_ep_mean": 5.3,
+  "clears_per_move": 0.2342,
+  "metadata": {
+    "change": "gamma 0.99->0.997 linear anneal 10M"
+  }
+}
