@@ -157,6 +157,10 @@ class BlockBlastBatchEnv(VecEnv):
         self.r_line_base: float = float(rw.get("line_clear_base", 0.0))
         self.r_line_exp: float = float(rw.get("line_clear_exp", 3.0))
 
+        # v11 opt-in clear_pressure obs channel (default off → backward compat)
+        obs_cfg = self.cfg.get("observation", {}) or {}
+        self.use_clear_pressure: bool = bool(obs_cfg.get("use_clear_pressure", False))
+
         self.board_size = int(self.cfg["board"]["size"])
         if self.board_size != BOARD_SIZE:
             raise ValueError(f"board.size must be {BOARD_SIZE}, got {self.board_size}")
@@ -201,16 +205,19 @@ class BlockBlastBatchEnv(VecEnv):
         # ------------------------------------------------------------------
         # VecEnv interface metadata
         # ------------------------------------------------------------------
-        observation_space = spaces.Dict(
-            {
-                "grid": spaces.Box(0.0, 1.0, (FRAME_STACK, BOARD_SIZE, BOARD_SIZE), dtype=np.float32),
-                "placements": spaces.Box(0.0, 1.0, (TRAY_SIZE, BOARD_SIZE, BOARD_SIZE), dtype=np.float32),
-                "tray": spaces.Box(0.0, 1.0, (TRAY_SIZE, NUM_PIECE_TYPES), dtype=np.float32),
-                "tray_shapes": spaces.Box(0.0, 1.0, (TRAY_SIZE, MAX_PIECE_DIM, MAX_PIECE_DIM), dtype=np.float32),
-                "history": spaces.Box(0, HISTORY_SENTINEL, (HISTORY_LEN,), dtype=np.int64),
-                "meta": spaces.Box(0.0, 1.0, (META_DIM,), dtype=np.float32),
-            }
-        )
+        space_dict = {
+            "grid": spaces.Box(0.0, 1.0, (FRAME_STACK, BOARD_SIZE, BOARD_SIZE), dtype=np.float32),
+            "placements": spaces.Box(0.0, 1.0, (TRAY_SIZE, BOARD_SIZE, BOARD_SIZE), dtype=np.float32),
+            "tray": spaces.Box(0.0, 1.0, (TRAY_SIZE, NUM_PIECE_TYPES), dtype=np.float32),
+            "tray_shapes": spaces.Box(0.0, 1.0, (TRAY_SIZE, MAX_PIECE_DIM, MAX_PIECE_DIM), dtype=np.float32),
+            "history": spaces.Box(0, HISTORY_SENTINEL, (HISTORY_LEN,), dtype=np.int64),
+            "meta": spaces.Box(0.0, 1.0, (META_DIM,), dtype=np.float32),
+        }
+        if self.use_clear_pressure:
+            space_dict["clear_pressure"] = spaces.Box(
+                0.0, 1.0, (2, BOARD_SIZE, BOARD_SIZE), dtype=np.float32
+            )
+        observation_space = spaces.Dict(space_dict)
         action_space = spaces.Discrete(NUM_ACTIONS)
         super().__init__(num_envs, observation_space, action_space)
 
@@ -341,7 +348,7 @@ class BlockBlastBatchEnv(VecEnv):
         slots_norm = slots_remaining / TRAY_SIZE
         meta = np.stack([steps_norm, fill_ratio, n_legal_norm, slots_norm], axis=1)
 
-        return {
+        out = {
             "grid": self.frame_buf.copy(),
             "placements": placements,
             "tray": tray_one_hot,
@@ -349,6 +356,14 @@ class BlockBlastBatchEnv(VecEnv):
             "history": self.history.copy(),
             "meta": meta,
         }
+        if self.use_clear_pressure:
+            # Per-row + per-col fill broadcast (N, 2, 8, 8) — current board only.
+            row_sum = self.boards.sum(axis=2).astype(np.float32) / float(BOARD_SIZE)  # (N, 8)
+            col_sum = self.boards.sum(axis=1).astype(np.float32) / float(BOARD_SIZE)  # (N, 8)
+            row_map = np.broadcast_to(row_sum[:, :, None], (self.N, BOARD_SIZE, BOARD_SIZE))
+            col_map = np.broadcast_to(col_sum[:, None, :], (self.N, BOARD_SIZE, BOARD_SIZE))
+            out["clear_pressure"] = np.stack([row_map, col_map], axis=1).astype(np.float32)
+        return out
 
     # ----------------------------------------------------------------------
     # Vectorized place: scatter piece_cells onto boards using 5×5 OR
