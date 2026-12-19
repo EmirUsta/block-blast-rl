@@ -40,13 +40,17 @@ class BlockBlastFeatureExtractor(BaseFeaturesExtractor):
         features_dim: int = 256,
         cnn_channels: tuple[int, int] = (32, 64),
         history_embed_dim: int = 16,
+        fuse_clear_pressure: bool = False,
     ) -> None:
         super().__init__(observation_space, features_dim=features_dim)
 
         c1, c2 = cnn_channels
+        self.fuse_clear_pressure = bool(fuse_clear_pressure)
 
-        # Early fusion: grid (FRAME_STACK) + placements (TRAY_SIZE) → toplam kanal
-        in_channels = FRAME_STACK + TRAY_SIZE  # 4 + 3 = 7
+        # Early fusion: grid (FRAME_STACK) + placements (TRAY_SIZE)
+        # v11 opt-in: + clear_pressure (2)
+        cp_channels = 2 if self.fuse_clear_pressure else 0
+        in_channels = FRAME_STACK + TRAY_SIZE + cp_channels  # 7 ya da 9
 
         # Bottleneck CNN: ikinci conv stride=2 (8×8 → 4×4)
         self.grid_cnn = nn.Sequential(
@@ -100,8 +104,12 @@ class BlockBlastFeatureExtractor(BaseFeaturesExtractor):
         history = obs["history"].long()            # (B, 8)
         meta = obs["meta"]                         # (B, 4)
 
-        # Early fusion: grid + placements → (B, 7, 8, 8)
-        spatial = th.cat([grid, placements], dim=1)
+        # Early fusion: grid + placements (+ clear_pressure if v11 opt-in)
+        if self.fuse_clear_pressure:
+            cp = obs["clear_pressure"]                    # (B, 2, 8, 8)
+            spatial = th.cat([grid, placements, cp], dim=1)  # (B, 9, 8, 8)
+        else:
+            spatial = th.cat([grid, placements], dim=1)   # (B, 7, 8, 8)
         g = self.grid_proj(self.grid_cnn(spatial))     # (B, 128)
 
         b = tray.shape[0]
