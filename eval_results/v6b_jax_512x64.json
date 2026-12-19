@@ -1,0 +1,18 @@
+{
+  "run_name": "v6b_jax_512x64",
+  "category": "rl",
+  "eval_seed": 12345,
+  "n_episodes": 1000,
+  "ep_len_mean": 22.6,
+  "ep_len_median": 21,
+  "ep_len_max": 68,
+  "ep_len_min": 8,
+  "ep_len_std": 8.7,
+  "score_mean": 140.7,
+  "clears_per_ep_mean": 5.28,
+  "clears_per_move": 0.2338,
+  "metadata": {
+    "champion": true,
+    "wallclock_seconds": 896
+  }
+}
