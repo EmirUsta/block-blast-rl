@@ -1,0 +1,53 @@
+# v13_bc_value_ppo — BC value-co-trained ckpt + ultra-conservative PPO + KL anchor.
+#
+# v12 collapse fix (3 mekanizma):
+#   1. BC ckpt'te value head co-trained (MC returns G_t MSE) → PPO başlangıçta
+#      advantage hesabı değil-bozuk
+#   2. Ultra-conservative PPO: lr 5e-5 → 1.5e-4 (5M ramp), target_kl=0.005,
+#      n_epochs=5
+#   3. KL anchor: BCAnchoredMaskablePPO loss'a `λ * KL(π‖π_bc)` ekler;
+#      λ schedule 0.1 → 0 over 5M, sonra saf PPO
+
+algo: BCAnchoredMaskablePPO
+policy: MultiInputPolicy
+
+policy_kwargs:
+  features_dim: 256
+  cnn_channels: [32, 64]
+  history_embed_dim: 16
+  fuse_clear_pressure: true
+
+# Bunlar üst-bant değerler; lr/target_kl gerçek schedule schedules altında
+learning_rate: 5.0e-5
+n_steps: 64
+batch_size: 1024
+n_epochs: 5                    # was 10 — daha az epoch = yumuşak update
+gamma: 0.99
+gae_lambda: 0.95
+clip_range: 0.2
+ent_coef: 0.01
+vf_coef: 0.5
+max_grad_norm: 0.5
+target_kl: 0.005               # v6b 0.03'ün 1/6'sı, v12'nin 1/3'ü
+
+n_envs: 512
+total_timesteps: 10_000_000
+
+eval_freq: 25_000
+n_eval_episodes: 20
+checkpoint_freq: 100_000
+
+env_config: configs/env_v11.yaml
+tensorboard_log: logs/tensorboard
+verbose: 1
+
+seed: 89
+device: auto
+
+# Schedules (custom)
+schedules:
+  lr_start: 5.0e-5
+  lr_end: 1.5e-4
+  lr_ramp_end_steps: 5_000_000
+  kl_lambda_start: 0.1
+  kl_ramp_end_steps: 5_000_000
