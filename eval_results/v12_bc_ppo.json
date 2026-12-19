@@ -1,0 +1,17 @@
+{
+  "run_name": "v12_bc_ppo",
+  "category": "hybrid",
+  "eval_seed": 12345,
+  "n_episodes": 1000,
+  "ep_len_mean": 22.0,
+  "ep_len_median": 20,
+  "ep_len_max": 71,
+  "ep_len_min": 8,
+  "ep_len_std": null,
+  "score_mean": 136.5,
+  "clears_per_ep_mean": 5.07,
+  "clears_per_move": 0.23,
+  "metadata": {
+    "finetune": "ppo_lr_1.5e-4_kl_0.015"
+  }
+}
