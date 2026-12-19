@@ -1,0 +1,49 @@
+# v12_bc_ppo — BC → PPO fine-tune.
+#
+# Phase 3: BC checkpoint'ten yüklenir, düşük lr + sıkı KL ile rafine edilir.
+# Komut:
+#   python -m src.scripts.train --config configs/ppo_v12_bc_ppo.yaml --use-jax \
+#          --run-name v12_bc_ppo --continue-from models/bc/v12_bc.zip \
+#          --total-timesteps 10000000
+#
+# v6b/v11 ile karşılaştırma için TEK farklar:
+#   - learning_rate: 3e-4 → 1.5e-4 (BC weights yumuşak adapt)
+#   - target_kl: 0.03 → 0.015 (BC policy'sinden uzaklaşmayı yavaşlat)
+#   - env_v11.yaml (clear_pressure obs)
+#   - fuse_clear_pressure: true (BC ckpt v11 mimarisi ile uyumlu)
+# Diğer her şey v6b ile aynı.
+
+algo: MaskablePPO
+policy: MultiInputPolicy
+
+policy_kwargs:
+  features_dim: 256
+  cnn_channels: [32, 64]
+  history_embed_dim: 16
+  fuse_clear_pressure: true
+
+learning_rate: 1.5e-4         # ½× v6b — BC fine-tune için yumuşak adapt
+n_steps: 64
+batch_size: 1024
+n_epochs: 10
+gamma: 0.99
+gae_lambda: 0.95
+clip_range: 0.2
+ent_coef: 0.01
+vf_coef: 0.5
+max_grad_norm: 0.5
+target_kl: 0.015              # ½× v6b — BC dağılımından uzaklaşmayı yavaşlat
+
+n_envs: 512
+total_timesteps: 10_000_000
+
+eval_freq: 25_000
+n_eval_episodes: 20
+checkpoint_freq: 100_000
+
+env_config: configs/env_v11.yaml
+tensorboard_log: logs/tensorboard
+verbose: 1
+
+seed: 83
+device: auto
