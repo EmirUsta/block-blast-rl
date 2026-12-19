@@ -68,6 +68,7 @@ class JaxEnvCfg(NamedTuple):
     use_bumpiness: bool
     use_line_clear: bool
     use_line_table: bool
+    use_clear_pressure: bool
 
 
 @flax.struct.dataclass
@@ -107,6 +108,8 @@ def cfg_from_yaml(config_path: str | Path) -> JaxEnvCfg:
     with open(config_path, "r", encoding="utf-8") as f:
         c = yaml.safe_load(f)
     rw = c.get("reward", {})
+    obs_cfg = c.get("observation", {}) or {}
+    use_clear_pressure = bool(obs_cfg.get("use_clear_pressure", False))
     r_hole = float(rw.get("hole_penalty", 0.0))
     r_bump = float(rw.get("bumpiness_penalty", 0.0))
     r_lb = float(rw.get("line_clear_base", 0.0))
@@ -137,6 +140,7 @@ def cfg_from_yaml(config_path: str | Path) -> JaxEnvCfg:
         use_bumpiness=(r_bump != 0.0),
         use_line_clear=(r_lb != 0.0 or use_table),
         use_line_table=use_table,
+        use_clear_pressure=use_clear_pressure,
     )
 
 
@@ -244,6 +248,7 @@ def build_obs(
     step_count: jnp.ndarray,
     piece_cells_pad: jnp.ndarray,
     max_steps: int,
+    use_clear_pressure: bool = False,
 ) -> dict:
     """SB3 Dict observation. `history` int32 — adapter int64'e cast."""
     N = boards.shape[0]
@@ -260,7 +265,7 @@ def build_obs(
     n_legal_norm = n_legal / float(NUM_ACTIONS)
     slots_norm = (tray_idx >= 0).sum(axis=1).astype(jnp.float32) / float(TRAY_SIZE)
     meta = jnp.stack([steps_norm, fill_ratio, n_legal_norm, slots_norm], axis=1)
-    return {
+    out = {
         "grid": frame_buf,
         "placements": placements,
         "tray": tray_one_hot,
@@ -268,6 +273,14 @@ def build_obs(
         "history": history,  # int32, adapter int64'e cast eder
         "meta": meta,
     }
+    if use_clear_pressure:
+        # (N, 8) per-row + per-col fill / 8, broadcast (N, 2, 8, 8). jit-friendly.
+        row_sum = boards.sum(axis=2).astype(jnp.float32) / float(BOARD_SIZE)  # (N, 8)
+        col_sum = boards.sum(axis=1).astype(jnp.float32) / float(BOARD_SIZE)  # (N, 8)
+        row_map = jnp.broadcast_to(row_sum[:, :, None], (N, BOARD_SIZE, BOARD_SIZE))
+        col_map = jnp.broadcast_to(col_sum[:, None, :], (N, BOARD_SIZE, BOARD_SIZE))
+        out["clear_pressure"] = jnp.stack([row_map, col_map], axis=1)
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -425,6 +438,7 @@ def _step_kernel(
         step_count=step_count1,
         piece_cells_pad=piece_cells_pad,
         max_steps=cfg.max_steps,
+        use_clear_pressure=cfg.use_clear_pressure,
     )
 
     # Reset done envs
@@ -452,6 +466,7 @@ def _step_kernel(
         step_count=step_r,
         piece_cells_pad=piece_cells_pad,
         max_steps=cfg.max_steps,
+        use_clear_pressure=cfg.use_clear_pressure,
     )
 
     new_state = state.replace(
