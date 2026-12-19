@@ -1,0 +1,18 @@
+{
+  "run_name": "baselines_greedy_c",
+  "category": "baseline",
+  "eval_seed": 12345,
+  "n_episodes": 1000,
+  "ep_len_mean": 75.3,
+  "ep_len_median": 62,
+  "ep_len_max": 458,
+  "ep_len_min": 8,
+  "ep_len_std": 52.5,
+  "score_mean": 604.9,
+  "clears_per_ep_mean": 30.81,
+  "clears_per_move": 0.4093,
+  "metadata": {
+    "policy": "max_line_clear_potential_2step",
+    "wallclock_seconds": 446
+  }
+}
