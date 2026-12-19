@@ -147,11 +147,31 @@ def encode_meta(game: Game, n_legal: int) -> np.ndarray:
     )
 
 
+def compute_clear_pressure(grid: np.ndarray) -> np.ndarray:
+    """Per-row + per-column fill count, /BOARD_SIZE normalize, broadcast (2,8,8).
+
+    Channel 0: row_fill_map[r,c] = (grid[r, :].sum()) / 8
+    Channel 1: col_fill_map[r,c] = (grid[:, c].sum()) / 8
+
+    Greedy B'nin kullandığı "yerleştirdikten sonra kaç satır/sütun 7/8 dolu"
+    sinyalinin spatial form'u. Conv stack tek forward'ta okuyabilir.
+
+    `grid` (8,8) bool VEYA float32. Çıktı (2, 8, 8) float32 ∈ [0, 1].
+    """
+    g = grid.astype(np.float32) if grid.dtype != np.float32 else grid
+    row_sum = g.sum(axis=-1) / float(BOARD_SIZE)  # (8,)
+    col_sum = g.sum(axis=-2) / float(BOARD_SIZE)  # (8,)
+    row_map = np.broadcast_to(row_sum[:, None], (BOARD_SIZE, BOARD_SIZE))
+    col_map = np.broadcast_to(col_sum[None, :], (BOARD_SIZE, BOARD_SIZE))
+    return np.stack([row_map, col_map], axis=0).astype(np.float32)
+
+
 def encode_observation(
     game: Game,
     frame_buf: deque,
     history_buf: deque,
     action_mask: np.ndarray,
+    use_clear_pressure: bool = False,
 ) -> dict:
     """Tüm Dict observation'ı oluşturur.
 
@@ -185,7 +205,7 @@ def encode_observation(
     n_legal = int(action_mask.sum())
     meta = encode_meta(game, n_legal)
 
-    return {
+    out = {
         "grid": grid_stack,
         "placements": placements,
         "tray": tray,
@@ -193,3 +213,7 @@ def encode_observation(
         "history": history,
         "meta": meta,
     }
+    if use_clear_pressure:
+        # v11: current frame'den row/col fill broadcast (2, 8, 8)
+        out["clear_pressure"] = compute_clear_pressure(game.board.grid)
+    return out
