@@ -76,20 +76,28 @@ class BlockBlastEnv(gym.Env):
         self.r_line_base: float = float(rw.get("line_clear_base", 0.0))
         self.r_line_exp: float = float(rw.get("line_clear_exp", 3.0))
 
+        # v11: opt-in extra obs channel (per-row + per-col fill broadcast).
+        # Default False → eski runlar etkilenmez; v6b checkpoint'leri load edilebilir.
+        obs_cfg = self.cfg.get("observation", {}) or {}
+        self.use_clear_pressure: bool = bool(obs_cfg.get("use_clear_pressure", False))
+
         self._seed = int(seed) if seed is not None else 0
         rng = np.random.default_rng(self._seed)
         self.game = Game(self.cfg, rng=rng)
 
-        self.observation_space = spaces.Dict(
-            {
-                "grid": spaces.Box(0.0, 1.0, (FRAME_STACK, BOARD_SIZE, BOARD_SIZE), dtype=np.float32),
-                "placements": spaces.Box(0.0, 1.0, (TRAY_SIZE, BOARD_SIZE, BOARD_SIZE), dtype=np.float32),
-                "tray": spaces.Box(0.0, 1.0, (TRAY_SIZE, NUM_PIECE_TYPES), dtype=np.float32),
-                "tray_shapes": spaces.Box(0.0, 1.0, (TRAY_SIZE, MAX_PIECE_DIM, MAX_PIECE_DIM), dtype=np.float32),
-                "history": spaces.Box(0, HISTORY_SENTINEL, (HISTORY_LEN,), dtype=np.int64),
-                "meta": spaces.Box(0.0, 1.0, (META_DIM,), dtype=np.float32),
-            }
-        )
+        space_dict = {
+            "grid": spaces.Box(0.0, 1.0, (FRAME_STACK, BOARD_SIZE, BOARD_SIZE), dtype=np.float32),
+            "placements": spaces.Box(0.0, 1.0, (TRAY_SIZE, BOARD_SIZE, BOARD_SIZE), dtype=np.float32),
+            "tray": spaces.Box(0.0, 1.0, (TRAY_SIZE, NUM_PIECE_TYPES), dtype=np.float32),
+            "tray_shapes": spaces.Box(0.0, 1.0, (TRAY_SIZE, MAX_PIECE_DIM, MAX_PIECE_DIM), dtype=np.float32),
+            "history": spaces.Box(0, HISTORY_SENTINEL, (HISTORY_LEN,), dtype=np.int64),
+            "meta": spaces.Box(0.0, 1.0, (META_DIM,), dtype=np.float32),
+        }
+        if self.use_clear_pressure:
+            space_dict["clear_pressure"] = spaces.Box(
+                0.0, 1.0, (2, BOARD_SIZE, BOARD_SIZE), dtype=np.float32
+            )
+        self.observation_space = spaces.Dict(space_dict)
         self.action_space = spaces.Discrete(NUM_ACTIONS)
 
         self._frame_buf: deque[np.ndarray] = deque(maxlen=FRAME_STACK)
@@ -114,7 +122,11 @@ class BlockBlastEnv(gym.Env):
 
     def _build_obs(self) -> dict:
         return encode_observation(
-            self.game, self._frame_buf, self._history_buf, action_mask=self._cached_mask
+            self.game,
+            self._frame_buf,
+            self._history_buf,
+            action_mask=self._cached_mask,
+            use_clear_pressure=self.use_clear_pressure,
         )
 
     def reset(
