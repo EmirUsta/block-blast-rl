@@ -1,0 +1,25 @@
+server_port: 8502
+runs_dir: "logs/tensorboard/"
+eval_results_dir: "eval_results/"
+champion: "v12_bc_only"
+default_smoothing: 0.6
+auto_refresh_interval: 30
+chronological_order:
+  - "baselines_random"
+  - "baselines_greedy_a"
+  - "baselines_greedy_b"
+  - "baselines_greedy_c"
+  - "v6b_jax_512x64"
+  - "v7_v5reward"
+  - "v8_gamma_anneal"
+  - "v9_capacity"
+  - "v11_clear_pressure"
+  - "v12_bc_only"
+  - "v12_bc_ppo"
+  - "v13_bc_value_only"
+  - "v13_bc_value_ppo"
+  - "v14_bc"
+  - "v14_v3_bc_5k"
+  - "v14_v3_bc_25k"
+  - "v14_v3_bc_50k"
+  - "v14_v3_bc_100k"
