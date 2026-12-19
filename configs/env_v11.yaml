@@ -1,0 +1,35 @@
+# v11_clear_pressure env — env.yaml + opt-in clear_pressure obs channel.
+# Reward, dynamics, max_steps, tray policy v6b ile bit-identical.
+# TEK ekleme: observation.use_clear_pressure: true
+#
+# clear_pressure: (2, 8, 8) float32 ∈ [0, 1]
+#   ch 0: row_fill_map[r,c] = current_grid.row(r).sum() / 8
+#   ch 1: col_fill_map[r,c] = current_grid.col(c).sum() / 8
+# Greedy B'nin (1000-ep ep_len 42.7) kullandığı sinyalin spatial form'u.
+
+board:
+  size: 8
+
+tray:
+  size: 3
+  same_tray_unique: true
+
+pieces:
+  config_file: configs/pieces.yaml
+
+episode:
+  max_steps: 5000
+
+reward:
+  step: 1.0
+  game_over: -10.0
+  invalid_action: -1.0
+  hole_penalty: 0.0
+  hole_max_size: 2
+  bumpiness_penalty: 0.0
+  line_clear_base: 0.0
+  line_clear_exp: 3.0
+
+# v11 opt-in observation enrichment
+observation:
+  use_clear_pressure: true
