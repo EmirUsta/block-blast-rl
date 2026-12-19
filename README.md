@@ -1,6 +1,10 @@
-# Block Blast RL
+# Block Blast RL: Survival-First PPO
+
+[![CI](https://github.com/EmirUsta/block-blast-rl/actions/workflows/ci.yml/badge.svg)](https://github.com/EmirUsta/block-blast-rl/actions/workflows/ci.yml)
 
 A reinforcement-learning study on Block Blast, the 8x8 block-puzzle game: place 3 pieces from a tray, clear full rows and columns, and survive as long as possible. The repo contains a headless game engine, a GPU-resident JAX environment, MaskablePPO training, behaviour-cloning experiments, hand-written baselines, and a log of what worked and what did not.
+
+A separate repository, [block-blast-jax-rl](https://github.com/EmirUsta/block-blast-jax-rl), holds the later JAX rewrite with AlphaZero-style agents.
 
 The main metric is **episode length** (number of placements survived). Game score and reward are shaped by the setup, so they are secondary. All numbers below come from 1,000 evaluation episodes with seed 12345 and deterministic actions.
 
@@ -66,7 +70,7 @@ python -m src.scripts.eval_baselines --episodes 1000
 
 Behaviour cloning: generate a teacher dataset with `src/scripts/gen_bc_dataset*.py`, then train with `src/scripts/train_bc*.py`.
 
-Models, datasets and logs are not committed (`.gitignore`).
+Models, datasets and logs are not committed (`.gitignore`). Released under the MIT license.
 
 ## Layout
 
