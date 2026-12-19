@@ -1,0 +1,17 @@
+{
+  "run_name": "baselines_greedy_a",
+  "category": "baseline",
+  "eval_seed": 12345,
+  "n_episodes": 1000,
+  "ep_len_mean": 20.2,
+  "ep_len_median": 18,
+  "ep_len_max": 67,
+  "ep_len_min": null,
+  "ep_len_std": null,
+  "score_mean": 126.0,
+  "clears_per_ep_mean": null,
+  "clears_per_move": null,
+  "metadata": {
+    "policy": "min_count_small_islands"
+  }
+}
